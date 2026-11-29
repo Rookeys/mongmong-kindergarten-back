@@ -155,12 +155,12 @@ export class UserController {
   }
 
   /**
-   * 사용자 소프트 삭제
+   * 사용자 삭제
    */
   @Delete(':id')
   @ApiOperation({
     summary: '사용자 삭제',
-    description: '사용자를 소프트 삭제(status=deleted) 처리합니다.',
+    description: '사용자와 모든 기록을 바로 지웁니다(되돌릴 수 없음).',
   })
   @ApiParam({ name: 'id', description: '사용자 ID', example: '1' })
   @ApiOkResponse({ description: '삭제 성공', type: DeleteUserResponseDto })

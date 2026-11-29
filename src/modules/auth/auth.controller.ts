@@ -219,12 +219,15 @@ export class AuthController {
     @Req() request: JwtAuthRequest,
     @Body() dto: UpdateMeRequestDto,
   ): Promise<GetUserResponseDto> {
-    const { friendInviteCode, ...profile } = dto;
+    const { friendInviteCode, agreedToTerms, ...profile } = dto;
     if (friendInviteCode) {
       await this.userService.registerInviteCode(
         request.user.sub,
         friendInviteCode,
       );
+    }
+    if (agreedToTerms) {
+      await this.userService.agreeToTerms(request.user.sub);
     }
     return this.userService.update(request.user.sub, profile);
   }
@@ -238,7 +241,7 @@ export class AuthController {
   @ApiOperation({
     summary: '본인 탈퇴',
     description:
-      '계정을 소프트 삭제(status=deleted)하고 모든 기기의 Refresh Token을 폐기한다. 이메일·카카오 연결을 비우므로 같은 이메일·카카오 계정으로 새로 가입할 수 있다(이전 기록은 이어지지 않음). 탈퇴한 사용자의 일지는 휴게실에서 내려간다.',
+      '계정과 일지·캐릭터·꿈조각 이력·설정을 바로 지운다(되돌릴 수 없음). 같은 카카오 계정으로 다시 가입하면 새 계정이 된다.',
   })
   @ApiOkResponse({ description: '탈퇴 성공', type: DeleteUserResponseDto })
   @ApiErrors(

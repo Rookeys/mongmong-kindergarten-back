@@ -77,9 +77,7 @@ export class AuthService {
         ErrorCode.AUTH_ACCOUNT_INACTIVE,
         { status: user.status },
         undefined,
-        user.status === UserStatus.DELETED
-          ? '탈퇴한 계정입니다.'
-          : '비활성화된 계정입니다. 고객센터에 문의해주세요.',
+        '비활성화된 계정입니다. 고객센터에 문의해주세요.',
       );
     }
     const isPasswordValid = await bcrypt.compare(password, user.password);
@@ -140,12 +138,10 @@ export class AuthService {
   }
 
   /**
-   * 본인 탈퇴: 계정을 소프트 삭제하고 모든 기기의 Refresh Token을 폐기한다.
+   * 본인 탈퇴: 계정과 모든 기록(Refresh Token 포함)을 바로 지운다.
    */
   async withdraw(userId: string): Promise<DeleteUserResponseDto> {
-    const result = await this.userService.remove(userId);
-    await this.refreshTokenRepository.delete({ userId });
-    return result;
+    return this.userService.remove(userId);
   }
 
   /**
@@ -206,7 +202,7 @@ export class AuthService {
     });
   }
 
-  /** 관리자가 비활성화한 계정은 로그인할 수 없다. 탈퇴 계정은 식별값이 비워져 여기까지 오지 않는다 */
+  /** 관리자가 비활성화한 계정은 로그인할 수 없다. 탈퇴한 계정은 지워져서 여기까지 오지 않는다 */
   private ensureActive(user: User): void {
     if (user.status !== UserStatus.ACTIVE) {
       throw new AppException(ErrorCode.AUTH_ACCOUNT_INACTIVE, {

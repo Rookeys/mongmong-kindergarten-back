@@ -86,6 +86,55 @@ describe('인증 토큰과 내 계정', () => {
     });
   });
 
+  it('탈퇴하면 사용자에 묶인 기록이 모두 지워진다', async () => {
+    const dataSource = moduleRef.get(DataSource);
+    const { userId } = await loginNewUser();
+    const friend = await createUser(moduleRef);
+    await dataSource.query(
+      `INSERT INTO user_invite (inviter_user_id, invitee_user_id, invite_code, reward_given_yn) VALUES ($1, $2, 'CODE', false)`,
+      [friend.id, userId],
+    );
+
+    await authService.withdraw(userId);
+
+    // user를 가리키는 모든 FK 컬럼을 DB에서 찾아 남은 행이 없는지 본다 (테이블이 늘어도 놓치지 않는다)
+    const columns: { table_name: string; column_name: string }[] =
+      await dataSource.query(
+        `SELECT kcu.table_name, kcu.column_name
+           FROM information_schema.referential_constraints rc
+           JOIN information_schema.key_column_usage kcu USING (constraint_name)
+           JOIN information_schema.constraint_column_usage ccu USING (constraint_name)
+          WHERE ccu.table_name = 'user'`,
+      );
+    expect(columns.length).toBeGreaterThan(5);
+    for (const { table_name, column_name } of columns) {
+      const rows: unknown[] = await dataSource.query(
+        `SELECT 1 FROM "${table_name}" WHERE "${column_name}" = $1`,
+        [userId],
+      );
+      expect({ table_name, count: rows.length }).toEqual({
+        table_name,
+        count: 0,
+      });
+    }
+    await expect(userService.findById(userId)).rejects.toMatchObject({
+      code: ErrorCode.USER_NOT_FOUND,
+    });
+  });
+
+  it('약관 동의는 처음 동의한 시각을 유지한다', async () => {
+    const user = await createUser(moduleRef);
+    expect(user.termsAgreedAt).toBeNull();
+
+    await userService.agreeToTerms(user.id);
+    const first = (await userService.findById(user.id)).termsAgreedAt;
+    await userService.agreeToTerms(user.id);
+    const second = (await userService.findById(user.id)).termsAgreedAt;
+
+    expect(first).not.toBeNull();
+    expect(second).toEqual(first);
+  });
+
   it('설정은 보낸 필드만 바뀐다', async () => {
     const user = await createUser(moduleRef);
 

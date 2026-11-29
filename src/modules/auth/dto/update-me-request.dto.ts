@@ -1,5 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  Equals,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { NICKNAME_PATTERN } from '../../user/constants/nickname.constants';
 
 /**
@@ -28,6 +34,15 @@ export class UpdateMeRequestDto {
   @IsString()
   @MaxLength(20)
   friendInviteCode?: string;
+
+  @ApiPropertyOptional({
+    description:
+      '이용약관·개인정보 처리방침 동의와 만 14세 이상 확인 (가입 화면). 처음 동의한 시각을 남긴다',
+    example: true,
+  })
+  @IsOptional()
+  @Equals(true)
+  agreedToTerms?: boolean;
 
   @ApiPropertyOptional({
     description: '선택한 질문 시리즈 ID',

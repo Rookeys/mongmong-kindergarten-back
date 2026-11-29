@@ -86,13 +86,13 @@ export class GetUserResponseDto {
   questionSeriesId!: string | null;
 
   @ApiProperty({
-    description: '탈퇴 요청 일시',
+    description: '약관 동의 일시',
     type: String,
     format: 'date-time',
     nullable: true,
     example: null,
   })
-  deletedRequestAt!: Date | null;
+  termsAgreedAt!: Date | null;
 
   @ApiProperty({
     description: '생성 일시',

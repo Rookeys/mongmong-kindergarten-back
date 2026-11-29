@@ -5,7 +5,7 @@ import { assignDefined } from '../../common/utils/assign-defined.util';
 import { isUniqueViolation } from '../../common/utils/is-unique-violation.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import { LocaleType } from '../../common/enums/locale-type.enum';
 import { BCRYPT_SALT_ROUNDS } from '../auth/constants/password.constants';
 import { Letter } from '../letter/entities/letter.entity';
@@ -126,7 +126,6 @@ export class UserService {
         myInviteCode: createInviteCode(),
         status: UserStatus.ACTIVE,
         role: UserRole.USER,
-        deletedRequestAt: null,
         lastLoginDate: null,
         questionSeriesId: null,
       });
@@ -149,20 +148,26 @@ export class UserService {
   }
 
   /**
-   * 사용자를 소프트 삭제한다. 같은 이메일·카카오 계정으로 다시 가입할 수 있도록 로그인 식별값을 비운다.
+   * 사용자를 바로 지운다. 일지·캐릭터·설정·이력도 FK(onDelete CASCADE)로 함께 지워지며 되돌릴 수 없다.
    */
   async remove(userId: string): Promise<DeleteUserResponseDto> {
-    const user = await this.findById(userId);
-    user.status = UserStatus.DELETED;
-    user.deletedRequestAt = new Date();
-    user.email = null;
-    user.providerId = null;
-    await this.userRepository.save(user);
+    await this.findById(userId);
+    await this.userRepository.delete(userId);
     return {
       message: '사용자 삭제를 완료했습니다.',
       id: userId,
       statusCode: 200,
     };
+  }
+
+  /**
+   * 이용약관·개인정보 처리방침에 동의한 시각을 남긴다. 이미 동의했으면 처음 시각을 유지한다.
+   */
+  async agreeToTerms(userId: string): Promise<void> {
+    await this.userRepository.update(
+      { id: userId, termsAgreedAt: IsNull() },
+      { termsAgreedAt: new Date() },
+    );
   }
 
   /**
@@ -243,7 +248,7 @@ export class UserService {
       role: user.role,
       lastLoginDate: user.lastLoginDate,
       questionSeriesId: user.questionSeriesId,
-      deletedRequestAt: user.deletedRequestAt,
+      termsAgreedAt: user.termsAgreedAt,
       createdDate: user.createdDate,
       updatedDate: user.updatedDate,
     };
@@ -315,7 +320,6 @@ export class UserService {
       myInviteCode: createInviteCode(),
       status: UserStatus.ACTIVE,
       role: UserRole.USER,
-      deletedRequestAt: null,
       lastLoginDate: null,
       questionSeriesId: null,
     };
