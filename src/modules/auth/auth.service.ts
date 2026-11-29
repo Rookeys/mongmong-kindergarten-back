@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
-import { LessThan, Repository } from 'typeorm';
+import { IsNull, LessThan, Repository } from 'typeorm';
 import { AppException } from '../../common/app-exception';
 import { ErrorCode } from '../../common/error-code';
 import { GetUserResponseDto } from '../user/dto/get/get-user-response.dto';
@@ -18,6 +18,7 @@ import {
   JWT_ACCESS_EXPIRES_IN_SECONDS,
   REFRESH_TOKEN_BYTES,
   REFRESH_TOKEN_EXPIRES_IN_DAYS,
+  REFRESH_TOKEN_GRACE_SECONDS,
 } from './constants/token.constants';
 import { AuthTokenResponseDto } from './dto/auth-token-response.dto';
 import { JwtPayloadDto } from './dto/jwt-payload.dto';
@@ -77,9 +78,7 @@ export class AuthService {
         ErrorCode.AUTH_ACCOUNT_INACTIVE,
         { status: user.status },
         undefined,
-        user.status === UserStatus.DELETED
-          ? '탈퇴한 계정입니다.'
-          : '비활성화된 계정입니다. 고객센터에 문의해주세요.',
+        '비활성화된 계정입니다. 고객센터에 문의해주세요.',
       );
     }
     const isPasswordValid = await bcrypt.compare(password, user.password);
@@ -106,7 +105,7 @@ export class AuthService {
   }
 
   /**
-   * Refresh Token으로 새 토큰 쌍을 발급한다. 쓴 Refresh Token은 폐기한다.
+   * Refresh Token으로 새 토큰 쌍을 발급한다. 쓴 Refresh Token은 잠시 뒤(REFRESH_TOKEN_GRACE_SECONDS) 못 쓰게 된다.
    */
   async refresh(refreshToken: string): Promise<AuthTokenResponseDto> {
     const tokenHash = this.hashToken(refreshToken);
@@ -116,13 +115,17 @@ export class AuthService {
     if (!storedToken) {
       throw new AppException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID);
     }
-    // 한 토큰은 한 번만 쓴다. 같은 토큰으로 동시에 갱신하면 먼저 지운 요청만 성공한다
-    const { affected } = await this.refreshTokenRepository.delete({
-      id: storedToken.id,
-    });
-    if (!affected || storedToken.expiresAt <= new Date()) {
+    const isUsedUp =
+      storedToken.rotatedAt !== null &&
+      storedToken.rotatedAt <= this.getGraceLimit();
+    if (isUsedUp || storedToken.expiresAt <= new Date()) {
       throw new AppException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID);
     }
+    // 처음 쓴 시각만 남긴다. 다시 써도 유예 시간이 늘어나지 않는다
+    await this.refreshTokenRepository.update(
+      { id: storedToken.id, rotatedAt: IsNull() },
+      { rotatedAt: new Date() },
+    );
     const user = await this.userService.findById(storedToken.userId);
     this.ensureActive(user);
     return this.createAuthTokenResponse(
@@ -140,12 +143,10 @@ export class AuthService {
   }
 
   /**
-   * 본인 탈퇴: 계정을 소프트 삭제하고 모든 기기의 Refresh Token을 폐기한다.
+   * 본인 탈퇴: 계정과 모든 기록(Refresh Token 포함)을 바로 지운다.
    */
   async withdraw(userId: string): Promise<DeleteUserResponseDto> {
-    const result = await this.userService.remove(userId);
-    await this.refreshTokenRepository.delete({ userId });
-    return result;
+    return this.userService.remove(userId);
   }
 
   /**
@@ -206,7 +207,7 @@ export class AuthService {
     });
   }
 
-  /** 관리자가 비활성화한 계정은 로그인할 수 없다. 탈퇴 계정은 식별값이 비워져 여기까지 오지 않는다 */
+  /** 관리자가 비활성화한 계정은 로그인할 수 없다. 탈퇴한 계정은 지워져서 여기까지 오지 않는다 */
   private ensureActive(user: User): void {
     if (user.status !== UserStatus.ACTIVE) {
       throw new AppException(ErrorCode.AUTH_ACCOUNT_INACTIVE, {
@@ -250,11 +251,11 @@ export class AuthService {
 
   private async issueRefreshToken(userId: string): Promise<string> {
     const refreshToken = randomBytes(REFRESH_TOKEN_BYTES).toString('base64url');
-    // 만료된 토큰은 새로 발급할 때 같이 치운다
-    await this.refreshTokenRepository.delete({
-      userId,
-      expiresAt: LessThan(new Date()),
-    });
+    // 만료됐거나 다 쓴 토큰은 새로 발급할 때 같이 치운다
+    await this.refreshTokenRepository.delete([
+      { userId, expiresAt: LessThan(new Date()) },
+      { userId, rotatedAt: LessThan(this.getGraceLimit()) },
+    ]);
     await this.refreshTokenRepository.save({
       userId,
       tokenHash: this.hashToken(refreshToken),
@@ -263,6 +264,11 @@ export class AuthService {
       ),
     });
     return refreshToken;
+  }
+
+  /** 이 시각 이전에 갱신에 쓴 토큰은 더 쓸 수 없다 */
+  private getGraceLimit(): Date {
+    return new Date(Date.now() - REFRESH_TOKEN_GRACE_SECONDS * 1000);
   }
 
   private hashToken(token: string): string {

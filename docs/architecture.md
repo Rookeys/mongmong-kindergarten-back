@@ -29,9 +29,11 @@
 - **ValidationPipe**: `whitelist`, `forbidNonWhitelisted`, `transform`. 서비스에서 입력 검증 코드 제거. 검증 에러도 표준 에러 포맷으로 변환.
 - **HttpExceptionFilter + AppException/ErrorCode**: 모든 에러를 `{ success, statusCode, code, message, details, errors }`로 통일. 프론트는 `code`로 분기 (`docs/error-codes.md`). `@ApiErrors` 데코레이터로 Swagger 에러 문서를 같은 코드에서 생성해 문서와 동작이 어긋나지 않게 한다.
 - **JwtGuard / RolesGuard**: `AuthModule`에서 export해 재사용. 사용자 관리 API는 관리자 전용.
-- **fail-fast**: `CORS_ORIGIN`, `CORS_METHODS` 누락 시 부팅 실패.
+- **fail-fast**: 환경변수가 빠지거나 약하면 부팅 실패 (`src/common/validate-env.ts`).
+- **NonProductionGuard**: 이메일 로그인·가입과 광고 보상 API는 운영에서 404. API 문서(Swagger)도 운영에서는 열지 않는다.
+- **로그**: `Authorization`·쿠키 헤더는 가린다.
 - **helmet**: 보안 헤더. HTTPS 없는 개발 서버에서도 Swagger UI가 뜨도록 `upgrade-insecure-requests`만 끈다.
-- **ThrottlerGuard(전역)**: IP 기준 요청 제한. 기본 분당 120회, 로그인·가입·카카오·토큰 갱신 10회, 광고 보상·일지 작성 20회(`throttle.constants.ts`). 저장소는 인메모리라 서버가 여러 대가 되면 Redis 저장소로 바꾼다.
+- **ThrottlerGuard(전역)**: IP 기준 요청 제한. 기본 분당 120회, 이메일 로그인·가입 10회, 카카오 로그인·토큰 갱신 600회(프론트 서버가 모든 사용자를 대신해 부르므로), 광고 보상·일지 작성 20회(`throttle.constants.ts`). 프록시 뒤에서는 `TRUST_PROXY_HOPS`가 맞아야 실제 IP로 센다. 저장소는 인메모리라 서버가 여러 대가 되면 Redis 저장소로 바꾼다.
 
 ## 5. 트랜잭션은 서비스에서 명시적으로
 
@@ -46,12 +48,12 @@
 ## 6. 환경 설정
 
 - `ConfigModule`(global)이 `.env/{NODE_ENV}.env`를 로드. DB 옵션은 `forRootAsync`로 주입. 셸 환경변수가 파일 값보다 우선한다(예: `DB_DATABASE=... pnpm start`).
-- `synchronize`는 환경변수가 `'true'`일 때만 활성화해 운영 스키마 자동 변경 사고를 방지. 아직 배포 전이라 마이그레이션 대신 `synchronize`를 쓰고, 첫 배포 직전에 마이그레이션으로 바꾼다.
+- `synchronize`는 환경변수가 `'true'`일 때만 활성화해 운영 스키마 자동 변경 사고를 방지. 운영은 마이그레이션(`src/migrations`)만 쓰고, 엔티티와 어긋나면 CI가 실패한다.
 - 일시 컬럼은 모두 `timestamptz`. "오늘" 판정은 `toKstDateString()`으로 KST 날짜 문자열을 만들어 비교한다.
 
 ## 7. 알려진 약점 / 미결정
 
-1. **AI 답장 생성 방식 미결정** (`TODO.md`): 실시간 LLM 호출 vs 배치/스케줄러.
+1. **AI 답장 생성 방식 미결정**: 실시간 LLM 호출 vs 배치/스케줄러.
 2. **모듈 간 결합**: 서비스가 타 도메인 엔티티(`User`, `UserInvite`)를 직접 다룬다. 재화는 `RewardService`를 거치도록 모았다. 트랜잭션 일관성에는 유리하지만 도메인 경계는 느슨하다 (의도한 트레이드오프).
 3. `AuthModule` ↔ `UserModule` 순환 의존 (`forwardRef`).
 4. 테스트: 서비스 단위 spec(`pnpm test`, 목 사용)과 실제 PostgreSQL에 붙는 e2e(`pnpm test:e2e`, 동시 요청·토큰·신고 처리). HTTP 레이어(가드·파이프·필터)를 거치는 e2e는 아직 없다.
@@ -82,7 +84,7 @@
 
 ## 10. 삭제 규칙 (FK `onDelete`)
 
-지금은 사용자 삭제가 소프트 삭제(`status = deleted`, 이메일·카카오 연결은 비워 재가입 허용)이고, 아이템은 판매 중지, 캐릭터 종류는 사용 중지로 처리해 실제로 행이 지워지는 경우는 관리자 공지 삭제뿐이다. 하드 삭제 API를 추가할 때는 아래 연쇄를 확인한다.
+실제로 행이 지워지는 경우는 탈퇴·관리자의 사용자 삭제와 공지 삭제다. 아이템은 판매 중지, 캐릭터 종류는 사용 중지로 처리한다. 삭제 API를 추가할 때는 아래 연쇄를 확인한다.
 
 | 지우는 행 | 함께 지워지는 행 (CASCADE) | 막는 행 (RESTRICT) / 기타 |
 |---|---|---|

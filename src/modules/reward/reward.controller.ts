@@ -1,3 +1,4 @@
+import { NonProductionGuard } from '../../common/non-production.guard';
 import { ApiErrors } from '../../common/api-errors.decorator';
 import { ErrorCode } from '../../common/error-code';
 import { Throttle } from '@nestjs/throttler';
@@ -63,10 +64,11 @@ export class RewardController {
    */
   @Post('ad-view')
   @Throttle(REWARD_THROTTLE)
+  @UseGuards(NonProductionGuard)
   @ApiOperation({
     summary: '광고 시청 기록 및 리워드 지급',
     description:
-      '광고를 볼 때마다 꿈조각 3개가 지급된다(횟수 제한 없음). 출석체크는 POST /rewards/attendance를 쓴다.',
+      '광고를 볼 때마다 꿈조각 3개가 지급된다(횟수 제한 없음). 시청을 검증하지 않으므로 AdMob 서버 검증을 붙이기 전까지 운영에서는 막혀 있다(404). 출석체크는 POST /rewards/attendance를 쓴다.',
   })
   @ApiBody({ type: CreateAdViewRequestDto })
   @ApiCreatedResponse({

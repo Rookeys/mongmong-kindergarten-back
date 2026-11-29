@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mongmong_kindergarten_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DB_USERNAME: test
+      TEST_DB_PASSWORD: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec eslint "{src,test}/**/*.ts"
+      - run: pnpm build
+      - run: pnpm test
+      # 마이그레이션이 엔티티와 어긋나지 않는지 확인한다 (e2e가 스키마를 지우므로 먼저 실행)
+      - name: Check migrations
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USERNAME: test
+          DB_PASSWORD: test
+          DB_DATABASE: mongmong_kindergarten_test
+        run: |
+          node node_modules/typeorm/cli.js migration:run -d dist/data-source.js
+          node node_modules/typeorm/cli.js migration:generate --check -d dist/data-source.js drift
+      - run: pnpm test:e2e
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      # PR에서는 빌드만 확인하고, main에 머지되면 이미지를 올린다
+      - if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.ref == 'refs/heads/main' }}
+          tags: |
+            ghcr.io/rookeys/mongmong-kindergarten-back:latest
+            ghcr.io/rookeys/mongmong-kindergarten-back:${{ github.sha }}

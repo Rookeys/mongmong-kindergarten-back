@@ -1,0 +1,90 @@
+# 온프레미스 운영 구성: DB + API + 매일 백업. 사용법은 docs/deploy.md
+name: mongmong
+
+# 로그가 디스크를 채우지 않게 오래된 것부터 지운다
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    image: ghcr.io/rookeys/mongmong-kindergarten-back:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      synchronize: "false"
+      DB_TYPE: postgres
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_DATABASE: ${DB_DATABASE}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      CORS_METHODS: GET,POST,PUT,PATCH,DELETE
+      JWT_SECRET: ${JWT_SECRET}
+      KAKAO_APP_ID: ${KAKAO_APP_ID}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+    # 외부에는 리버스 프록시(HTTPS)만 연다. API는 서버 안에서만 접근한다
+    ports:
+      - "127.0.0.1:${API_PORT:-4000}:4000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${DB_USERNAME}
+      PGPASSWORD: ${DB_PASSWORD}
+      PGDATABASE: ${DB_DATABASE}
+    volumes:
+      - ./backups:/backups
+    # 하루 한 번 덤프한다. 실패한 덤프가 정상 파일로 남지 않게 임시 파일에 쓴 뒤 이름을 바꾼다.
+    # 요일별 파일 7개를 돌려 쓰므로 따로 지울 것이 없다
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          if pg_dump -Fc -f /backups/in-progress.tmp; then
+            mv /backups/in-progress.tmp /backups/mongmong-day$$(date +%u).dump
+          else
+            echo "backup failed" >&2
+          fi
+          sleep 86400
+        done
+
+volumes:
+  db-data:

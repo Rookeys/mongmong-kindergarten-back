@@ -1,7 +1,11 @@
 import { ApiErrors } from '../../common/api-errors.decorator';
 import { ErrorCode } from '../../common/error-code';
 import { Throttle } from '@nestjs/throttler';
-import { AUTH_THROTTLE } from '../../common/constants/throttle.constants';
+import {
+  AUTH_THROTTLE,
+  SERVER_AUTH_THROTTLE,
+} from '../../common/constants/throttle.constants';
+import { NonProductionGuard } from '../../common/non-production.guard';
 import {
   Body,
   Controller,
@@ -60,12 +64,12 @@ export class AuthController {
   ) {}
 
   /**
-   * 로컬 로그인
+   * 로컬 로그인 (개발·테스트용)
    */
   @Post('login')
   @Throttle(AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
-  @UseGuards(LocalGuard)
+  @UseGuards(NonProductionGuard, LocalGuard)
   @ApiOperation({ summary: '로컬 로그인' })
   @ApiBody({ type: LoginRequestDto })
   @ApiOkResponse({ description: '로그인 성공', type: AuthTokenResponseDto })
@@ -85,10 +89,11 @@ export class AuthController {
   }
 
   /**
-   * 로컬 회원가입
+   * 로컬 회원가입 (개발·테스트용)
    */
   @Post('register')
   @Throttle(AUTH_THROTTLE)
+  @UseGuards(NonProductionGuard)
   @ApiOperation({ summary: '로컬 회원가입' })
   @ApiBody({ type: RegisterRequestDto })
   @ApiCreatedResponse({
@@ -110,7 +115,7 @@ export class AuthController {
    * 카카오 로그인
    */
   @Post('kakao')
-  @Throttle(AUTH_THROTTLE)
+  @Throttle(SERVER_AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: '카카오 로그인',
@@ -135,12 +140,12 @@ export class AuthController {
    * 토큰 갱신
    */
   @Post('refresh')
-  @Throttle(AUTH_THROTTLE)
+  @Throttle(SERVER_AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: '토큰 갱신',
     description:
-      'Access Token이 만료되면(AUTH_TOKEN_EXPIRED) Refresh Token으로 새 토큰 쌍을 받는다. 쓴 Refresh Token은 폐기되므로 응답의 새 값으로 바꿔 저장한다. 같은 토큰으로 동시에 요청하면 하나만 성공하므로 갱신 요청은 한 번만 보낸다.',
+      'Access Token이 만료되면(AUTH_TOKEN_EXPIRED) Refresh Token으로 새 토큰 쌍을 받는다. 쓴 Refresh Token은 60초 뒤 못 쓰게 되므로 응답의 새 값으로 바꿔 저장한다. 60초 안에 같은 토큰으로 다시 요청하면 또 다른 새 토큰 쌍을 받는다.',
   })
   @ApiBody({ type: RefreshTokenRequestDto })
   @ApiOkResponse({ description: '갱신 성공', type: AuthTokenResponseDto })
@@ -219,12 +224,15 @@ export class AuthController {
     @Req() request: JwtAuthRequest,
     @Body() dto: UpdateMeRequestDto,
   ): Promise<GetUserResponseDto> {
-    const { friendInviteCode, ...profile } = dto;
+    const { friendInviteCode, agreedToTerms, ...profile } = dto;
     if (friendInviteCode) {
       await this.userService.registerInviteCode(
         request.user.sub,
         friendInviteCode,
       );
+    }
+    if (agreedToTerms) {
+      await this.userService.agreeToTerms(request.user.sub);
     }
     return this.userService.update(request.user.sub, profile);
   }
@@ -238,7 +246,7 @@ export class AuthController {
   @ApiOperation({
     summary: '본인 탈퇴',
     description:
-      '계정을 소프트 삭제(status=deleted)하고 모든 기기의 Refresh Token을 폐기한다. 이메일·카카오 연결을 비우므로 같은 이메일·카카오 계정으로 새로 가입할 수 있다(이전 기록은 이어지지 않음). 탈퇴한 사용자의 일지는 휴게실에서 내려간다.',
+      '계정과 일지·캐릭터·꿈조각 이력·설정을 바로 지운다(되돌릴 수 없음). 같은 카카오 계정으로 다시 가입하면 새 계정이 된다.',
   })
   @ApiOkResponse({ description: '탈퇴 성공', type: DeleteUserResponseDto })
   @ApiErrors(

@@ -13,43 +13,30 @@ const QUESTION_COUNT = 365;
 
 const CHARACTER_NAMES = ['몽몽이', '햄몽이', '빼몽이'];
 
-const SAMPLE_ITEMS: Pick<Item, 'name' | 'itemType' | 'imageUrl' | 'cost'>[] = [
-  {
-    name: '샘플 옷 2',
-    itemType: ItemType.CLOTHES,
-    imageUrl: 'https://example.com/items/clothes-2.png',
-    cost: 10,
-  },
-  {
-    name: '샘플 옷',
-    itemType: ItemType.CLOTHES,
-    imageUrl: 'https://example.com/items/clothes.png',
-    cost: 15,
-  },
-  {
-    name: '샘플 얼굴',
-    itemType: ItemType.FACE,
-    imageUrl: 'https://example.com/items/face.png',
-    cost: 5,
-  },
-  {
-    name: '샘플 배경',
-    itemType: ItemType.BACKGROUND,
-    imageUrl: 'https://example.com/items/background.png',
-    cost: 20,
-  },
-];
+/** 질문 365개를 받기 전까지 쓰는 임시 문구. 실제 질문은 pnpm import:questions로 덮어쓴다 */
+const TEMP_QUESTION: Record<LocaleType, (orderNum: number) => string> = {
+  [LocaleType.KO]: (orderNum) => `${orderNum}번 질문`,
+  [LocaleType.EN]: (orderNum) => `Question ${orderNum}`,
+  [LocaleType.JA]: (orderNum) => `${orderNum}番の質問`,
+};
+
+/** 아이템 그림을 받기 전까지 쓰는 임시 이미지 (프론트 public 경로) */
+const TEMP_ITEM_IMAGE_URL = '/assets/images/star.png';
+
+const TEMP_ITEMS: Pick<Item, 'name' | 'itemType' | 'imageUrl' | 'cost'>[] = [
+  { name: '임시 옷 1', itemType: ItemType.CLOTHES, cost: 10 },
+  { name: '임시 옷 2', itemType: ItemType.CLOTHES, cost: 15 },
+  { name: '임시 얼굴', itemType: ItemType.FACE, cost: 10 },
+  { name: '임시 배경', itemType: ItemType.BACKGROUND, cost: 20 },
+].map((item) => ({ ...item, imageUrl: TEMP_ITEM_IMAGE_URL }));
 
 /**
- * 개발 DB에 프론트 연동용 샘플 데이터를 넣는다. 여러 번 실행해도 이미 있는 데이터는 건드리지 않는다.
- * - 시리즈가 없으면 "샘플 시리즈"를 만들고, 첫 시리즈에 order_num 1~365 질문과 한국어 콘텐츠("샘플 질문 N")를 채운다
- * - 아이템이 하나도 없으면 유형별 샘플 아이템 4개를 넣는다
+ * 빈 DB에 서비스가 돌아가는 데 필요한 초기 데이터를 넣는다. 여러 번 실행해도 이미 있는 데이터는 건드리지 않는다.
+ * - 시리즈가 없으면 기본 시리즈를 만들고, 첫 시리즈에 order_num 1~365 질문과 한/영/일 임시 문구를 채운다
+ * - 아이템이 하나도 없으면 임시 아이템 4개를 넣는다
  * - 캐릭터 종류 몽몽이·햄몽이·빼몽이가 없으면 넣는다 (캐릭터를 만들려면 하나 이상 필요)
  */
-async function seedDevData(): Promise<void> {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('운영 환경에서는 샘플 데이터를 넣지 않는다.');
-  }
+async function seedInitialData(): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['error'],
   });
@@ -68,7 +55,7 @@ async function seedQuestions(manager: EntityManager): Promise<void> {
   });
   const series =
     existingSeries ??
-    (await manager.save(QuestionSeries, { title: '샘플 시리즈' }));
+    (await manager.save(QuestionSeries, { title: '기본 질문' }));
   const orderNums = Array.from({ length: QUESTION_COUNT }, (_, i) => i + 1);
   await manager
     .createQueryBuilder()
@@ -87,11 +74,13 @@ async function seedQuestions(manager: EntityManager): Promise<void> {
     .insert()
     .into(QuestionContent)
     .values(
-      questions.map((question) => ({
-        questionId: question.id,
-        localeType: LocaleType.KO,
-        content: `샘플 질문 ${question.orderNum}`,
-      })),
+      questions.flatMap((question) =>
+        Object.values(LocaleType).map((localeType) => ({
+          questionId: question.id,
+          localeType,
+          content: TEMP_QUESTION[localeType](question.orderNum),
+        })),
+      ),
     )
     .orIgnore()
     .execute();
@@ -114,11 +103,11 @@ async function seedItems(manager: EntityManager): Promise<void> {
     console.log('아이템: 이미 있어서 건너뜀');
     return;
   }
-  await manager.save(Item, SAMPLE_ITEMS);
-  console.log(`아이템: ${SAMPLE_ITEMS.length}개 추가`);
+  await manager.save(Item, TEMP_ITEMS);
+  console.log(`아이템: ${TEMP_ITEMS.length}개 추가`);
 }
 
-seedDevData().catch((error) => {
-  console.error('샘플 데이터 입력 실패:', error);
+seedInitialData().catch((error) => {
+  console.error('초기 데이터 입력 실패:', error);
   process.exit(1);
 });

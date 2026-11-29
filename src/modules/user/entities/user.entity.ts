@@ -78,8 +78,9 @@ export class User {
   @Column({ type: 'varchar', length: 20, default: UserRole.USER })
   role!: UserRole;
 
-  @Column({ name: 'deleted_request_at', type: 'timestamptz', nullable: true })
-  deletedRequestAt!: Date | null;
+  /** 이용약관·개인정보 처리방침 동의와 만 14세 이상 확인을 한 시각 (가입 화면) */
+  @Column({ name: 'terms_agreed_at', type: 'timestamptz', nullable: true })
+  termsAgreedAt!: Date | null;
 
   @Column({ name: 'last_login_date', type: 'timestamptz', nullable: true })
   lastLoginDate!: Date | null;

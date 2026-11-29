@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './modules/app/app.module';
 import { ValidationPipe } from '@nestjs/common';
@@ -9,9 +10,15 @@ import { Logger } from 'nestjs-pino';
 import { toValidationException } from './common/validation-errors';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.useLogger(app.get(Logger));
+
+  // 앞에 있는 리버스 프록시 수. 맞아야 요청 제한이 프록시가 아닌 실제 클라이언트 IP 기준으로 동작한다
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 0));
+
+  // 재배포할 때 처리 중인 요청과 DB 연결을 정리하고 끝낸다
+  app.enableShutdownHooks();
 
   // HTTPS가 없는 개발 서버에서도 Swagger UI가 뜨도록 http 요청을 https로 바꾸는 지시는 끈다
   app.use(
@@ -22,16 +29,10 @@ async function bootstrap() {
     }),
   );
 
-  const corsOrigin = process.env.CORS_ORIGIN;
-  const corsMethods = process.env.CORS_METHODS;
-  if (!corsOrigin || !corsMethods) {
-    throw new Error(
-      'CORS_ORIGIN, CORS_METHODS 환경변수가 설정되지 않았습니다.',
-    );
-  }
+  // 두 값이 있는지는 validateEnv가 확인한다
   app.enableCors({
-    origin: corsOrigin.split(','),
-    methods: corsMethods.split(','),
+    origin: process.env.CORS_ORIGIN?.split(','),
+    methods: process.env.CORS_METHODS?.split(','),
     credentials: true,
   });
 
@@ -53,6 +54,17 @@ async function bootstrap() {
     }),
   );
 
+  // API 문서는 운영에 공개하지 않는다
+  if (process.env.NODE_ENV !== 'production') {
+    setupSwagger(app);
+  }
+
+  app.useGlobalFilters(new HttpExceptionFilter());
+
+  await app.listen(process.env.PORT ?? 4000);
+}
+
+function setupSwagger(app: NestExpressApplication): void {
   const config = new DocumentBuilder()
     .setTitle('몽몽유치원 API')
     .setDescription('JSON 구조 [링크](/api-docs-json)')
@@ -74,10 +86,6 @@ async function bootstrap() {
   SwaggerModule.setup('api-docs', app, documentFactory, {
     useGlobalPrefix: false,
   });
-
-  app.useGlobalFilters(new HttpExceptionFilter());
-
-  await app.listen(process.env.PORT ?? 4000);
 }
 
 bootstrap().catch((error) => {

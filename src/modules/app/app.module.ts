@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from '../auth/auth.module';
+import { validateEnv } from '../../common/validate-env';
 import { DEFAULT_THROTTLE } from '../../common/constants/throttle.constants';
 import { CharacterModule } from '../character/character.module';
 import { HealthModule } from '../health/health.module';
@@ -20,6 +21,7 @@ import { UserModule } from '../user/user.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: `.env/${process.env.NODE_ENV || 'development'}.env`,
+      validate: validateEnv,
     }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -35,7 +37,14 @@ import { UserModule } from '../user/user.module';
         synchronize: config.get('synchronize') === 'true',
       }),
     }),
-    LoggerModule.forRoot(),
+    LoggerModule.forRoot({
+      pinoHttp: {
+        // 토큰이 로그에 남지 않게 한다
+        redact: ['req.headers.authorization', 'req.headers.cookie'],
+        // 헬스체크는 주기적으로 불려 로그만 늘린다
+        autoLogging: { ignore: (req) => req.url?.endsWith('/health') ?? false },
+      },
+    }),
     // ponytail: IP 기준 인메모리 카운터. 서버가 여러 대가 되면 Redis 저장소로 바꾸기
     ThrottlerModule.forRoot([DEFAULT_THROTTLE]),
     HealthModule,

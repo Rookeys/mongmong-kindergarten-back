@@ -85,7 +85,7 @@
 - 케이스별 상세 문구 예:
   - `REWARD_INSUFFICIENT`: "리워드(꿈조각)가 부족합니다. (필요 10개, 보유 3개)" / details `{required, current}`
   - `AUTH_SOCIAL_ACCOUNT`: "카카오로 가입된 계정입니다. 카카오 로그인을 이용해주세요." / details `{loginType}`
-  - `AUTH_ACCOUNT_INACTIVE`: 탈퇴 → "탈퇴한 계정입니다." / 비활성 → "비활성화된 계정입니다. 고객센터에 문의해주세요." / details `{status}`
+  - `AUTH_ACCOUNT_INACTIVE`: 비활성 → "비활성화된 계정입니다. 고객센터에 문의해주세요." / details `{status}`
   - `CHARACTER_ITEM_ALREADY_OWNED`: "이미 보유한 아이템입니다. (아이템명)" / details `{itemId}`
   - `INVITE_CODE_INVALID`: details `{friendInviteCode}`, `LETTER_ALREADY_EXISTS`: details `{letterDate}`, `QUESTION_NOT_FOUND`: details `{date}`
   - `*_NOT_FOUND`(사용자/일지/공지/아이템/AI답장/시리즈 등): "일지를 찾을 수 없습니다. (letterId: 12)" / details `{letterId}` 등 대상 식별값
@@ -98,7 +98,7 @@
 - 같은 요청이 겹쳐 들어와도 서버가 한 번만 처리한다. 먼저 처리된 요청이 성공하고, 나머지는 그 결과를 본 에러를 받는다.
   - `POST /letters` 같은 날짜 → `LETTER_ALREADY_EXISTS`, `POST /rewards/attendance` → `ATTENDANCE_ALREADY_CHECKED`, `POST /character-items` 같은 아이템 → `CHARACTER_ITEM_ALREADY_OWNED`, `POST /characters/graduate` → `CHARACTER_NOT_FOUND`, `POST /letters/:id/reports` → `LETTER_REPORT_ALREADY_EXISTS`, `PATCH /auth/me` 초대 코드 → `INVITE_ALREADY_REGISTERED`
   - `POST /letters/:id/reactions`, `POST /auth/kakao`, `GET /characters/me`는 겹쳐도 모두 성공한다.
-- `POST /auth/refresh`는 같은 Refresh Token으로 동시에 보내면 하나만 성공한다. 갱신 요청은 한 번만 보내고 다른 요청은 그 결과를 기다리게 한다.
+- `POST /auth/refresh`에 쓴 Refresh Token은 60초 동안 다시 쓸 수 있다(동시 갱신·재전송 대비). 응답의 새 토큰으로 바꿔 저장한다.
 - `DUPLICATE_RESOURCE`(409)는 위에서 다루지 못한 DB 중복이 났을 때의 공통 코드다.
 
 ### POST /auth/login
