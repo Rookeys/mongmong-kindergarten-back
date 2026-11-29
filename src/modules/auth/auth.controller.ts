@@ -145,7 +145,7 @@ export class AuthController {
   @ApiOperation({
     summary: '토큰 갱신',
     description:
-      'Access Token이 만료되면(AUTH_TOKEN_EXPIRED) Refresh Token으로 새 토큰 쌍을 받는다. 쓴 Refresh Token은 폐기되므로 응답의 새 값으로 바꿔 저장한다. 같은 토큰으로 동시에 요청하면 하나만 성공하므로 갱신 요청은 한 번만 보낸다.',
+      'Access Token이 만료되면(AUTH_TOKEN_EXPIRED) Refresh Token으로 새 토큰 쌍을 받는다. 쓴 Refresh Token은 60초 뒤 못 쓰게 되므로 응답의 새 값으로 바꿔 저장한다. 60초 안에 같은 토큰으로 다시 요청하면 또 다른 새 토큰 쌍을 받는다.',
   })
   @ApiBody({ type: RefreshTokenRequestDto })
   @ApiOkResponse({ description: '갱신 성공', type: AuthTokenResponseDto })

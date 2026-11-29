@@ -32,6 +32,10 @@ export class RefreshToken {
   @Column({ name: 'expires_at', type: 'timestamptz' })
   expiresAt!: Date;
 
+  /** 갱신에 쓴 시각. 쓴 뒤에도 REFRESH_TOKEN_GRACE_SECONDS 동안은 다시 쓸 수 있다 */
+  @Column({ name: 'rotated_at', type: 'timestamptz', nullable: true })
+  rotatedAt!: Date | null;
+
   @CreateDateColumn({ name: 'created_date', type: 'timestamptz' })
   createdDate!: Date;
 }

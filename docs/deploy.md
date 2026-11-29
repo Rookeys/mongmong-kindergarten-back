@@ -55,7 +55,7 @@ DB 접속: `docker compose exec db sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB
 -- 관리자 지정 (다시 로그인해야 적용된다)
 UPDATE "user" SET role = 'admin' WHERE user_id = 1;
 -- 처리하지 않은 신고 보기
-SELECT r.*, l.answer FROM letter_report r JOIN letter l USING (letter_id) WHERE r.status <> 'resolved' ORDER BY 1;
+SELECT r.*, l.answer FROM letter_report r JOIN letter l USING (letter_id) WHERE r.status IN ('pending', 'reviewing') ORDER BY 1;
 ```
 
 실제 질문 365개를 넣을 때(임시 질문을 덮어쓴다):

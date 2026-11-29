@@ -98,7 +98,7 @@
 - 같은 요청이 겹쳐 들어와도 서버가 한 번만 처리한다. 먼저 처리된 요청이 성공하고, 나머지는 그 결과를 본 에러를 받는다.
   - `POST /letters` 같은 날짜 → `LETTER_ALREADY_EXISTS`, `POST /rewards/attendance` → `ATTENDANCE_ALREADY_CHECKED`, `POST /character-items` 같은 아이템 → `CHARACTER_ITEM_ALREADY_OWNED`, `POST /characters/graduate` → `CHARACTER_NOT_FOUND`, `POST /letters/:id/reports` → `LETTER_REPORT_ALREADY_EXISTS`, `PATCH /auth/me` 초대 코드 → `INVITE_ALREADY_REGISTERED`
   - `POST /letters/:id/reactions`, `POST /auth/kakao`, `GET /characters/me`는 겹쳐도 모두 성공한다.
-- `POST /auth/refresh`는 같은 Refresh Token으로 동시에 보내면 하나만 성공한다. 갱신 요청은 한 번만 보내고 다른 요청은 그 결과를 기다리게 한다.
+- `POST /auth/refresh`에 쓴 Refresh Token은 60초 동안 다시 쓸 수 있다(동시 갱신·재전송 대비). 응답의 새 토큰으로 바꿔 저장한다.
 - `DUPLICATE_RESOURCE`(409)는 위에서 다루지 못한 DB 중복이 났을 때의 공통 코드다.
 
 ### POST /auth/login
