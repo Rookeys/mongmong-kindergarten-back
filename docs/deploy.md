@@ -54,9 +54,9 @@ DB 접속: `docker compose exec db sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB
 ```sql
 -- 관리자 지정 (다시 로그인해야 적용된다)
 UPDATE "user" SET role = 'admin' WHERE user_id = 1;
--- 처리하지 않은 신고 보기
-SELECT r.*, l.answer FROM letter_report r JOIN letter l USING (letter_id) WHERE r.status IN ('pending', 'reviewing') ORDER BY 1;
 ```
+
+신고·공지·아이템·질문 문구·사용자 정지는 관리자로 로그인해 앱의 설정 → 관리자에서 처리한다.
 
 실제 질문 365개를 넣을 때(임시 질문을 덮어쓴다):
 
