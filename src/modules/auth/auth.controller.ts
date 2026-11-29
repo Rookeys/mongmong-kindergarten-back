@@ -13,6 +13,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
   Patch,
   Post,
   Req,
@@ -25,9 +26,12 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 import { DeleteUserResponseDto } from '../user/dto/delete/delete-user-response.dto';
+import { GetUserBlockRequestDto } from '../user/dto/get/get-user-block-request.dto';
+import { GetUserBlockResponseDto } from '../user/dto/get/get-user-block-response.dto';
 import { GetUserResponseDto } from '../user/dto/get/get-user-response.dto';
 import { GetUserSettingResponseDto } from '../user/dto/get/get-user-setting-response.dto';
 import { UpdateUserSettingRequestDto } from '../user/dto/patch/update-user-setting-request.dto';
@@ -215,6 +219,7 @@ export class AuthController {
     ErrorCode.AUTH_TOKEN_EXPIRED,
     ErrorCode.AUTH_TOKEN_INVALID,
     ErrorCode.USER_NOT_FOUND,
+    ErrorCode.NICKNAME_NOT_ALLOWED,
     ErrorCode.QUESTION_SERIES_NOT_FOUND,
     ErrorCode.INVITE_CODE_INVALID,
     ErrorCode.INVITE_ALREADY_REGISTERED,
@@ -225,6 +230,10 @@ export class AuthController {
     @Body() dto: UpdateMeRequestDto,
   ): Promise<GetUserResponseDto> {
     const { friendInviteCode, agreedToTerms, ...profile } = dto;
+    // 이름이 막히면 초대 코드·약관 동의도 저장하지 않도록 먼저 확인한다
+    if (profile.nickname !== undefined) {
+      this.userService.ensureNicknameIsAllowed(profile.nickname);
+    }
     if (friendInviteCode) {
       await this.userService.registerInviteCode(
         request.user.sub,
@@ -305,5 +314,55 @@ export class AuthController {
     @Body() dto: UpdateUserSettingRequestDto,
   ): Promise<GetUserSettingResponseDto> {
     return this.userService.updateSetting(request.user.sub, dto);
+  }
+
+  /**
+   * 내가 차단한 목록 조회
+   */
+  @Get('me/blocks')
+  @UseGuards(JwtGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: '내가 차단한 목록 조회',
+    description: '휴게실이 익명이라 차단한 날짜만 내려준다.',
+  })
+  @ApiOkResponse({
+    description: '조회 성공',
+    type: GetUserBlockResponseDto,
+    isArray: true,
+  })
+  @ApiErrors(
+    ErrorCode.AUTH_TOKEN_MISSING,
+    ErrorCode.AUTH_TOKEN_EXPIRED,
+    ErrorCode.AUTH_TOKEN_INVALID,
+  )
+  async getMyBlocks(
+    @Req() request: JwtAuthRequest,
+  ): Promise<GetUserBlockResponseDto[]> {
+    return this.userService.findBlocks(request.user.sub);
+  }
+
+  /**
+   * 차단 해제
+   */
+  @Delete('me/blocks/:id')
+  @UseGuards(JwtGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '차단 해제' })
+  @ApiParam({ name: 'id', description: '차단 ID', example: '1' })
+  @ApiNoContentResponse({ description: '해제 성공' })
+  @ApiErrors(
+    ErrorCode.VALIDATION_FAILED,
+    ErrorCode.AUTH_TOKEN_MISSING,
+    ErrorCode.AUTH_TOKEN_EXPIRED,
+    ErrorCode.AUTH_TOKEN_INVALID,
+    ErrorCode.USER_BLOCK_NOT_FOUND,
+  )
+  async removeMyBlock(
+    @Req() request: JwtAuthRequest,
+    @Param() params: GetUserBlockRequestDto,
+  ): Promise<void> {
+    await this.userService.removeBlock(request.user.sub, params.id);
   }
 }

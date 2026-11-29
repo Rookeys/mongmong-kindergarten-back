@@ -22,7 +22,7 @@ import { JwtGuard } from '../auth/guard/jwt.guard';
 import { RolesGuard } from '../auth/guard/roles.guard';
 import { UserRole } from '../user/enums/user-role.enum';
 import {
-  GetLetterReportResponseDto,
+  GetAdminLetterReportResponseDto,
   GetLetterReportsRequestDto,
   GetLetterRequestDto,
   UpdateLetterReportRequestDto,
@@ -50,7 +50,7 @@ export class LetterReportController {
   })
   @ApiOkResponse({
     description: '조회 성공',
-    type: GetLetterReportResponseDto,
+    type: GetAdminLetterReportResponseDto,
     isArray: true,
   })
   @ApiErrors(
@@ -62,7 +62,7 @@ export class LetterReportController {
   )
   async findAll(
     @Query() query: GetLetterReportsRequestDto,
-  ): Promise<GetLetterReportResponseDto[]> {
+  ): Promise<GetAdminLetterReportResponseDto[]> {
     return this.letterReportService.findAll(query);
   }
 
@@ -77,7 +77,10 @@ export class LetterReportController {
   })
   @ApiParam({ name: 'id', description: '신고 ID', example: '1' })
   @ApiBody({ type: UpdateLetterReportRequestDto })
-  @ApiOkResponse({ description: '변경 성공', type: GetLetterReportResponseDto })
+  @ApiOkResponse({
+    description: '변경 성공',
+    type: GetAdminLetterReportResponseDto,
+  })
   @ApiErrors(
     ErrorCode.VALIDATION_FAILED,
     ErrorCode.AUTH_TOKEN_MISSING,
@@ -89,7 +92,7 @@ export class LetterReportController {
   async updateStatus(
     @Param() params: GetLetterRequestDto,
     @Body() dto: UpdateLetterReportRequestDto,
-  ): Promise<GetLetterReportResponseDto> {
+  ): Promise<GetAdminLetterReportResponseDto> {
     return this.letterReportService.updateStatus(params.id, dto);
   }
 }

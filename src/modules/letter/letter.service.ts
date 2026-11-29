@@ -11,6 +11,7 @@ import {
   MoreThanOrEqual,
   Repository,
 } from 'typeorm';
+import { hasBannedWord } from '../../common/utils/has-banned-word.util';
 import { isUniqueViolation } from '../../common/utils/is-unique-violation.util';
 import { toKstDateString } from '../../common/utils/to-kst-date-string.util';
 import { getPreviousLetterDates } from './utils/previous-letter-dates.util';
@@ -28,6 +29,7 @@ import { RewardService } from '../reward/reward.service';
 import { RewardEntry } from '../reward/types/reward-entry.type';
 import { QuestionService } from '../question/question.service';
 import { User } from '../user/entities/user.entity';
+import { UserBlock } from '../user/entities/user-block.entity';
 import { UserInvite } from '../user/entities/user-invite.entity';
 import { UserStatus } from '../user/enums/user-status.enum';
 import { UserSetting } from '../user/entities/user-setting.entity';
@@ -191,6 +193,10 @@ export class LetterService {
     letter.mood = dto.mood ?? letter.mood;
     letter.isPrivate = dto.isPrivate ?? letter.isPrivate;
     letter.isPrivateSns = dto.isPrivateSns ?? letter.isPrivateSns;
+    // 기분만 바꿀 때는 검사하지 않는다 (예전에 공개한 글도 고칠 수 있어야 한다)
+    if (dto.answer !== undefined || dto.isPrivate !== undefined) {
+      this.ensurePublishable(letter);
+    }
     const savedLetter = await this.letterRepository.save(letter);
     await this.saveVisibilityAsDefault(userId, dto);
     return this.mapLetterToResponse(savedLetter);
@@ -250,13 +256,18 @@ export class LetterService {
         (await manager.count(Letter, { where: { userId } })) === 0;
       // 공개 여부는 작성 뒤에 묻는다. 묻기 전에는 내 설정(마지막 선택)을 따른다
       const setting = await manager.findOneBy(UserSetting, { userId });
+      // 직접 공개를 고르지 않았는데 공개할 수 없는 말이 있으면, 쓰기를 막지 않고 비공개로 저장한다
+      const isPrivate =
+        dto.isPrivate ??
+        ((setting?.setLetterIsPrivate ?? true) || hasBannedWord(dto.answer));
+      this.ensurePublishable({ isPrivate, answer: dto.answer });
       const letter = await manager.save(Letter, {
         userId,
         questionId: question.id,
         letterDate,
         answer: dto.answer,
         mood: dto.mood ?? null,
-        isPrivate: dto.isPrivate ?? setting?.setLetterIsPrivate ?? true,
+        isPrivate,
         isPrivateSns:
           dto.isPrivateSns ?? setting?.setLetterIsPrivateSns ?? true,
         localeType: dto.localeType ?? LocaleType.KO,
@@ -456,6 +467,29 @@ export class LetterService {
         throw new AppException(ErrorCode.LETTER_REPORT_ALREADY_EXISTS);
       }
       throw err;
+    }
+  }
+
+  /**
+   * 이 일지를 쓴 사람을 차단한다. 휴게실은 익명이라 사용자 ID 대신 일지 ID로 차단한다. 이미 차단했으면 그대로 둔다.
+   */
+  async blockAuthor(userId: string, letterId: string): Promise<void> {
+    const letter = await this.findVisibleLetter(letterId, userId);
+    if (letter.userId === userId) {
+      throw new AppException(ErrorCode.LETTER_BLOCK_OWN_LETTER);
+    }
+    await this.dataSource
+      .getRepository(UserBlock)
+      .upsert({ blockerUserId: userId, blockedUserId: letter.userId }, [
+        'blockerUserId',
+        'blockedUserId',
+      ]);
+  }
+
+  /** 공개 일지에 공개할 수 없는 말이 있으면 막는다 */
+  private ensurePublishable(letter: Pick<Letter, 'isPrivate' | 'answer'>) {
+    if (!letter.isPrivate && hasBannedWord(letter.answer)) {
+      throw new AppException(ErrorCode.LETTER_CONTENT_NOT_ALLOWED);
     }
   }
 

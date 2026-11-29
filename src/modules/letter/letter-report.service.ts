@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { AppException } from '../../common/app-exception';
 import { ErrorCode } from '../../common/error-code';
 import {
-  GetLetterReportResponseDto,
+  GetAdminLetterReportResponseDto,
   GetLetterReportsRequestDto,
   UpdateLetterReportRequestDto,
 } from './dto';
@@ -27,9 +27,10 @@ export class LetterReportService {
    */
   async findAll(
     query: GetLetterReportsRequestDto,
-  ): Promise<GetLetterReportResponseDto[]> {
+  ): Promise<GetAdminLetterReportResponseDto[]> {
     const reports = await this.letterReportRepository.find({
       where: query.status ? { status: query.status } : {},
+      relations: { letter: { user: true } },
       order: { createdDate: 'ASC' },
       take: query.take ?? DEFAULT_REPORTS_TAKE,
       skip: query.skip ?? 0,
@@ -43,23 +44,23 @@ export class LetterReportService {
   async updateStatus(
     reportId: string,
     dto: UpdateLetterReportRequestDto,
-  ): Promise<GetLetterReportResponseDto> {
-    const report = await this.letterReportRepository.findOneBy({
-      id: reportId,
+  ): Promise<GetAdminLetterReportResponseDto> {
+    const report = await this.letterReportRepository.findOne({
+      where: { id: reportId },
+      relations: { letter: { user: true } },
     });
     if (!report) {
       throw AppException.withTarget(ErrorCode.LETTER_REPORT_NOT_FOUND, {
         letterReportId: reportId,
       });
     }
-    report.status = dto.status;
-    const savedReport = await this.letterReportRepository.save(report);
-    return this.mapReportToResponse(savedReport);
+    await this.letterReportRepository.update(report.id, { status: dto.status });
+    return this.mapReportToResponse({ ...report, status: dto.status });
   }
 
   private mapReportToResponse(
     report: LetterReport,
-  ): GetLetterReportResponseDto {
+  ): GetAdminLetterReportResponseDto {
     return {
       id: report.id,
       letterId: report.letterId,
@@ -67,6 +68,10 @@ export class LetterReportService {
       reasonDetail: report.reasonDetail,
       status: report.status,
       createdDate: report.createdDate,
+      answer: report.letter.answer,
+      authorUserId: report.letter.userId,
+      authorNickname: report.letter.user.nickname,
+      authorStatus: report.letter.user.status,
     };
   }
 }
