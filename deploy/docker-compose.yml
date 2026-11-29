@@ -47,6 +47,10 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       KAKAO_APP_ID: ${KAKAO_APP_ID}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      ERROR_WEBHOOK_URL: ${ERROR_WEBHOOK_URL:-}
     # 외부에는 리버스 프록시(HTTPS)만 연다. API는 서버 안에서만 접근한다
     ports:
       - "127.0.0.1:${API_PORT:-4000}:4000"
@@ -69,6 +73,7 @@ services:
       PGUSER: ${DB_USERNAME}
       PGPASSWORD: ${DB_PASSWORD}
       PGDATABASE: ${DB_DATABASE}
+      ERROR_WEBHOOK_URL: ${ERROR_WEBHOOK_URL:-}
     volumes:
       - ./backups:/backups
     # 하루 한 번 덤프한다. 실패한 덤프가 정상 파일로 남지 않게 임시 파일에 쓴 뒤 이름을 바꾼다.
@@ -82,6 +87,9 @@ services:
             mv /backups/in-progress.tmp /backups/mongmong-day$$(date +%u).dump
           else
             echo "backup failed" >&2
+            if [ -n "$$ERROR_WEBHOOK_URL" ]; then
+              wget -qO- --header 'Content-Type: application/json' --post-data '{"text":"[몽몽유치원] DB 백업 실패"}' "$$ERROR_WEBHOOK_URL" || true
+            fi
           fi
           sleep 86400
         done
