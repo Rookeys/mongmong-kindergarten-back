@@ -20,6 +20,7 @@ cp .env/.env.example .env/development.env   # DB 접속 정보, JWT_SECRET 채�
 createdb mongmong_kindergarten                # DB_DATABASE와 같은 이름
 pnpm dev                                      # synchronize=true면 스키마 자동 생성
 pnpm seed                                     # 임시 질문 365개(한/영/일) + 임시 아이템 + 캐릭터 종류 3종
+pnpm import:questions 1 deploy/questions/import.csv   # 질문 365개 (임시 질문을 덮어쓴다)
 ```
 
 - API 경로는 `/api/v1` 아래에 있다. 헬스체크: `GET /api/v1/health`
