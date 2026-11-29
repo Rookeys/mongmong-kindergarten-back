@@ -12,7 +12,9 @@ API, PostgreSQL, 백업을 Docker Compose로 한 서버에서 돌린다. 프론�
    ```bash
    docker compose pull && docker compose up -d
    docker compose ps                                        # api가 healthy인지
-   docker compose exec api node dist/scripts/seed-initial-data   # 질문·캐릭터 종류·임시 아이템
+   docker compose exec api node dist/scripts/seed-initial-data   # 질문 자리·캐릭터 종류·임시 아이템
+   docker compose cp questions/import.csv api:/tmp/questions.csv
+   docker compose exec api node dist/scripts/import-questions 1 /tmp/questions.csv   # 질문 365개
    ```
 
 5. 리버스 프록시에서 API 도메인을 `127.0.0.1:4000`으로 보낸다. Caddy 예시:
@@ -58,14 +60,22 @@ UPDATE "user" SET role = 'admin' WHERE user_id = 1;
 
 신고·공지·아이템·질문 문구·사용자 정지는 관리자로 로그인해 앱의 설정 → 관리자에서 처리한다.
 
-실제 질문 365개를 넣을 때(임시 질문을 덮어쓴다):
+질문을 한꺼번에 바꿀 때는 `deploy/questions/import.csv`를 고쳐 처음과 같은 명령으로 다시 넣는다. **관리자 화면에서 고친 문구도 파일 내용으로 덮어쓴다.** 언어별로 보기 좋은 파일은 같은 폴더의 `ko`·`en`·`ja`·`zh.csv`이고, 중국어는 앱이 지원하지 않아 `import.csv`에 없다.
+
+## 푸시 알림
+
+매일 20시(한국 시간)에 알림을 켰고 오늘 답장하지 않은 사람에게 보낸다. 키를 한 번 만들어 `.env`에 넣고 `docker compose up -d api`를 실행한다. 키를 바꾸면 모든 사용자가 알림을 다시 켜야 한다.
 
 ```bash
-docker compose cp questions.csv api:/tmp/questions.csv
-docker compose exec api node dist/scripts/import-questions 1 /tmp/questions.csv
+docker compose exec api node_modules/.bin/web-push generate-vapid-keys
 ```
 
-CSV 형식은 [`samples/questions-sample.csv`](samples/questions-sample.csv).
+`VAPID_SUBJECT`에는 `https://<서비스 도메인>`을 넣는다. 비워 두면 앱 설정의 알림이 "준비 중"으로 보인다.
+
+## 장애 알림
+
+- 서버 오류와 백업 실패: 슬랙에서 Incoming Webhook을 만들어 `ERROR_WEBHOOK_URL`에 넣는다. 서버 오류는 10분에 한 번만 알린다. DB가 죽은 것도 헬스체크(30초마다)가 실패해 알려진다.
+- 서버 자체가 꺼진 경우: 서버 안에서는 알릴 수 없다. UptimeRobot 같은 외부 서비스에 `https://<API 도메인>/api/v1/health`를 등록한다.
 
 ## 환경변수
 

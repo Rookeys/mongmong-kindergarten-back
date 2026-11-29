@@ -1,3 +1,4 @@
+import type { ModuleMetadata } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -33,13 +34,16 @@ export const FAKE_KAKAO_ID = 990001;
  * 실제 PostgreSQL(테스트 DB)에 붙는 테스트 모듈을 만든다. 시작할 때 스키마를 지운다.
  * 접속 정보: TEST_DB_HOST/PORT/USERNAME/PASSWORD/DATABASE (기본 localhost, 현재 OS 사용자, mongmong_kindergarten_test)
  */
-export async function createTestModule(): Promise<TestingModule> {
+export async function createTestModule(
+  env: Record<string, string> = {},
+  extraModules: ModuleMetadata['imports'] = [],
+): Promise<TestingModule> {
   const moduleRef = await Test.createTestingModule({
     imports: [
       ConfigModule.forRoot({
         isGlobal: true,
         ignoreEnvFile: true,
-        load: [() => ({ JWT_SECRET: 'e2e-secret' })],
+        load: [() => ({ JWT_SECRET: 'e2e-secret', ...env })],
       }),
       TypeOrmModule.forRoot({
         type: 'postgres',
@@ -59,6 +63,7 @@ export async function createTestModule(): Promise<TestingModule> {
       LetterModule,
       CharacterModule,
       RewardModule,
+      ...extraModules,
     ],
   })
     .overrideProvider(KakaoAuthService)

@@ -9,6 +9,7 @@ import {
 import { Request, Response } from 'express';
 import { QueryFailedError } from 'typeorm';
 import { PG_UNIQUE_VIOLATION } from './utils/is-unique-violation.util';
+import { sendErrorAlert } from './utils/send-error-alert.util';
 import { AppException } from './app-exception';
 import { ERROR_META, ErrorCode } from './error-code';
 
@@ -48,6 +49,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     if (body.statusCode >= 500) {
       this.logger.error(exception);
+      // 물음표 뒤 값에는 사용자가 보낸 내용이 있을 수 있어 뺀다
+      void sendErrorAlert(
+        `${request.method} ${request.url.split('?')[0]}`,
+        exception instanceof Error ? exception.name : 'UnknownError',
+      );
     }
 
     response.status(body.statusCode).json({
