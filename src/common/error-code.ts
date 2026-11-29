@@ -35,6 +35,8 @@ export enum ErrorCode {
   // 사용자
   USER_NOT_FOUND = 'USER_NOT_FOUND',
   EMAIL_ALREADY_EXISTS = 'EMAIL_ALREADY_EXISTS',
+  NICKNAME_NOT_ALLOWED = 'NICKNAME_NOT_ALLOWED',
+  USER_BLOCK_NOT_FOUND = 'USER_BLOCK_NOT_FOUND',
   INVITE_CODE_INVALID = 'INVITE_CODE_INVALID',
   INVITE_ALREADY_REGISTERED = 'INVITE_ALREADY_REGISTERED',
   INVITE_CODE_TOO_LATE = 'INVITE_CODE_TOO_LATE',
@@ -52,6 +54,8 @@ export enum ErrorCode {
   LETTER_REPORT_ALREADY_EXISTS = 'LETTER_REPORT_ALREADY_EXISTS',
   LETTER_ALREADY_EXISTS = 'LETTER_ALREADY_EXISTS',
   LETTER_EDIT_EXPIRED = 'LETTER_EDIT_EXPIRED',
+  LETTER_CONTENT_NOT_ALLOWED = 'LETTER_CONTENT_NOT_ALLOWED',
+  LETTER_BLOCK_OWN_LETTER = 'LETTER_BLOCK_OWN_LETTER',
   AI_REPLY_NOT_FOUND = 'AI_REPLY_NOT_FOUND',
 
   // 캐릭터/아이템
@@ -178,6 +182,14 @@ export const ERROR_META: Record<
     status: HttpStatus.CONFLICT,
     message: '이미 존재하는 이메일입니다.',
   },
+  [ErrorCode.NICKNAME_NOT_ALLOWED]: {
+    status: HttpStatus.BAD_REQUEST,
+    message: '이름에 쓸 수 없는 말이 들어 있습니다.',
+  },
+  [ErrorCode.USER_BLOCK_NOT_FOUND]: {
+    status: HttpStatus.NOT_FOUND,
+    message: '차단 기록을 찾을 수 없습니다.',
+  },
   [ErrorCode.INVITE_CODE_INVALID]: {
     status: HttpStatus.BAD_REQUEST,
     message: '유효하지 않은 친구 초대 코드입니다.',
@@ -231,6 +243,14 @@ export const ERROR_META: Record<
   [ErrorCode.LETTER_EDIT_EXPIRED]: {
     status: HttpStatus.FORBIDDEN,
     message: '일지 내용은 작성한 당일에만 수정할 수 있습니다.',
+  },
+  [ErrorCode.LETTER_CONTENT_NOT_ALLOWED]: {
+    status: HttpStatus.BAD_REQUEST,
+    message: '공개할 수 없는 말이 들어 있습니다. 비공개로는 남길 수 있습니다.',
+  },
+  [ErrorCode.LETTER_BLOCK_OWN_LETTER]: {
+    status: HttpStatus.FORBIDDEN,
+    message: '본인은 차단할 수 없습니다.',
   },
   [ErrorCode.AI_REPLY_NOT_FOUND]: {
     status: HttpStatus.NOT_FOUND,

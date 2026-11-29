@@ -1,3 +1,4 @@
+export { GetAdminLetterReportResponseDto } from './get-admin-letter-report-response.dto';
 export { GetAiReplyRequestDto } from './get-ai-reply-request.dto';
 export { GetAiReplyResponseDto } from './get-ai-reply-response.dto';
 export { GetLetterCalendarRequestDto } from './get-letter-calendar-request.dto';

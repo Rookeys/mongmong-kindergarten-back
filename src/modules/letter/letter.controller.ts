@@ -6,6 +6,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -17,6 +19,7 @@ import {
   ApiBearerAuth,
   ApiBody,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -163,6 +166,7 @@ export class LetterController {
     ErrorCode.AUTH_TOKEN_INVALID,
     ErrorCode.LETTER_NOT_FOUND,
     ErrorCode.LETTER_EDIT_EXPIRED,
+    ErrorCode.LETTER_CONTENT_NOT_ALLOWED,
   )
   async update(
     @Req() request: JwtAuthRequest,
@@ -195,6 +199,7 @@ export class LetterController {
     ErrorCode.QUESTION_SERIES_NOT_FOUND,
     ErrorCode.QUESTION_NOT_FOUND,
     ErrorCode.REWARD_INSUFFICIENT,
+    ErrorCode.LETTER_CONTENT_NOT_ALLOWED,
   )
   async create(
     @Req() request: JwtAuthRequest,
@@ -284,5 +289,32 @@ export class LetterController {
     @Body() dto: CreateLetterReportRequestDto,
   ): Promise<GetLetterReportResponseDto> {
     return this.letterService.addReport(request.user.sub, params.id, dto);
+  }
+
+  /**
+   * 일지를 쓴 사람 차단
+   */
+  @Post(':id/block')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: '일지를 쓴 사람 차단',
+    description:
+      '그 사람의 일지가 휴게실에서 보이지 않는다. 이미 차단했어도 성공한다. 해제는 DELETE /auth/me/blocks/:id.',
+  })
+  @ApiParam({ name: 'id', description: '편지 ID', example: '1' })
+  @ApiNoContentResponse({ description: '차단 성공' })
+  @ApiErrors(
+    ErrorCode.VALIDATION_FAILED,
+    ErrorCode.AUTH_TOKEN_MISSING,
+    ErrorCode.AUTH_TOKEN_EXPIRED,
+    ErrorCode.AUTH_TOKEN_INVALID,
+    ErrorCode.LETTER_BLOCK_OWN_LETTER,
+    ErrorCode.LETTER_NOT_FOUND,
+  )
+  async blockAuthor(
+    @Req() request: JwtAuthRequest,
+    @Param() params: GetLetterRequestDto,
+  ): Promise<void> {
+    await this.letterService.blockAuthor(request.user.sub, params.id);
   }
 }

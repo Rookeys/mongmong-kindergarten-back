@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AppException } from '../../common/app-exception';
 import { ErrorCode } from '../../common/error-code';
 import { assignDefined } from '../../common/utils/assign-defined.util';
+import { hasBannedWord } from '../../common/utils/has-banned-word.util';
 import { isUniqueViolation } from '../../common/utils/is-unique-violation.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -13,6 +14,7 @@ import { QuestionSeries } from '../question/entities/question-series.entity';
 import {
   CreateUserRequestDto,
   DeleteUserResponseDto,
+  GetUserBlockResponseDto,
   GetUserResponseDto,
   GetUserSettingResponseDto,
   GetUsersRequestDto,
@@ -20,6 +22,7 @@ import {
   UpdateUserSettingRequestDto,
 } from './dto';
 import { User } from './entities/user.entity';
+import { UserBlock } from './entities/user-block.entity';
 import { UserInvite } from './entities/user-invite.entity';
 import { UserSetting } from './entities/user-setting.entity';
 import { LoginType } from './enums/login-type.enum';
@@ -78,6 +81,7 @@ export class UserService {
    * 로컬 사용자를 생성한다.
    */
   async create(dto: CreateUserRequestDto): Promise<GetUserResponseDto> {
+    this.ensureNicknameIsAllowed(dto.nickname);
     await this.ensureEmailIsAvailable(dto.email);
     const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS);
     const savedUser = await this.dataSource.transaction(async (manager) => {
@@ -207,6 +211,41 @@ export class UserService {
         throw new AppException(ErrorCode.INVITE_ALREADY_REGISTERED);
       }
       throw err;
+    }
+  }
+
+  /** 이름에 쓸 수 없는 말이 있으면 막는다 */
+  ensureNicknameIsAllowed(nickname: string): void {
+    if (hasBannedWord(nickname)) {
+      throw new AppException(ErrorCode.NICKNAME_NOT_ALLOWED);
+    }
+  }
+
+  /**
+   * 내가 차단한 목록을 최근 순으로 조회한다. 휴게실이 익명이라 누구인지는 내려주지 않는다.
+   */
+  async findBlocks(userId: string): Promise<GetUserBlockResponseDto[]> {
+    const blocks = await this.dataSource.getRepository(UserBlock).find({
+      where: { blockerUserId: userId },
+      order: { createdDate: 'DESC' },
+    });
+    return blocks.map((block) => ({
+      id: block.id,
+      createdDate: block.createdDate,
+    }));
+  }
+
+  /**
+   * 차단을 해제한다.
+   */
+  async removeBlock(userId: string, blockId: string): Promise<void> {
+    const result = await this.dataSource
+      .getRepository(UserBlock)
+      .delete({ id: blockId, blockerUserId: userId });
+    if (!result.affected) {
+      throw AppException.withTarget(ErrorCode.USER_BLOCK_NOT_FOUND, {
+        userBlockId: blockId,
+      });
     }
   }
 
@@ -341,6 +380,7 @@ export class UserService {
     dto: UpdateUserRequestDto,
   ): Promise<void> {
     if (dto.nickname !== undefined) {
+      this.ensureNicknameIsAllowed(dto.nickname);
       user.nickname = dto.nickname;
     }
     if (dto.status !== undefined) {
