@@ -1,7 +1,11 @@
 import { ApiErrors } from '../../common/api-errors.decorator';
 import { ErrorCode } from '../../common/error-code';
 import { Throttle } from '@nestjs/throttler';
-import { AUTH_THROTTLE } from '../../common/constants/throttle.constants';
+import {
+  AUTH_THROTTLE,
+  SERVER_AUTH_THROTTLE,
+} from '../../common/constants/throttle.constants';
+import { NonProductionGuard } from '../../common/non-production.guard';
 import {
   Body,
   Controller,
@@ -60,12 +64,12 @@ export class AuthController {
   ) {}
 
   /**
-   * 로컬 로그인
+   * 로컬 로그인 (개발·테스트용)
    */
   @Post('login')
   @Throttle(AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
-  @UseGuards(LocalGuard)
+  @UseGuards(NonProductionGuard, LocalGuard)
   @ApiOperation({ summary: '로컬 로그인' })
   @ApiBody({ type: LoginRequestDto })
   @ApiOkResponse({ description: '로그인 성공', type: AuthTokenResponseDto })
@@ -85,10 +89,11 @@ export class AuthController {
   }
 
   /**
-   * 로컬 회원가입
+   * 로컬 회원가입 (개발·테스트용)
    */
   @Post('register')
   @Throttle(AUTH_THROTTLE)
+  @UseGuards(NonProductionGuard)
   @ApiOperation({ summary: '로컬 회원가입' })
   @ApiBody({ type: RegisterRequestDto })
   @ApiCreatedResponse({
@@ -110,7 +115,7 @@ export class AuthController {
    * 카카오 로그인
    */
   @Post('kakao')
-  @Throttle(AUTH_THROTTLE)
+  @Throttle(SERVER_AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: '카카오 로그인',
@@ -135,7 +140,7 @@ export class AuthController {
    * 토큰 갱신
    */
   @Post('refresh')
-  @Throttle(AUTH_THROTTLE)
+  @Throttle(SERVER_AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: '토큰 갱신',
