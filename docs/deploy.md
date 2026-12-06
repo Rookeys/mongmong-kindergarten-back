@@ -1,6 +1,6 @@
 # 온프레미스 배포
 
-API, PostgreSQL, 백업을 Docker Compose로 한 서버에서 돌린다. 프론트는 Vercel에 있으므로 API는 HTTPS 도메인으로 공개되어야 한다.
+API, PostgreSQL, 백업을 Docker Compose로 한 서버에서 돌린다. 프론트(`mongmong.today`)는 Vercel에 있으므로 API는 HTTPS 도메인(`api.mongmong.today`)으로 공개되어야 한다.
 
 ## 처음 한 번
 
@@ -17,16 +17,16 @@ API, PostgreSQL, 백업을 Docker Compose로 한 서버에서 돌린다. 프론�
    docker compose exec api node dist/scripts/import-questions 1 /tmp/questions.csv   # 질문 365개
    ```
 
-5. 리버스 프록시에서 API 도메인을 `127.0.0.1:4000`으로 보낸다. Caddy 예시:
+5. 리버스 프록시에서 API 도메인(`api.mongmong.today`)을 `127.0.0.1:4000`으로 보낸다. Caddy 예시:
 
    ```
-   api.example.com {
+   api.mongmong.today {
      reverse_proxy 127.0.0.1:4000
    }
    ```
 
    프록시가 Caddy 하나면 `TRUST_PROXY_HOPS=1`, 그 앞에 Cloudflare 프록시가 있으면 `2`. 숫자가 실제보다 크면 사용자가 IP를 속여 요청 제한을 피할 수 있다.
-6. `https://<API 도메인>/api/v1/health`가 `{"status":"ok"}`인지 확인한다.
+6. `https://api.mongmong.today/api/v1/health`가 `{"status":"ok"}`인지 확인한다.
 
 ## 새 버전 배포
 
@@ -70,12 +70,12 @@ UPDATE "user" SET role = 'admin' WHERE user_id = 1;
 docker compose exec api node_modules/.bin/web-push generate-vapid-keys
 ```
 
-`VAPID_SUBJECT`에는 `https://<서비스 도메인>`을 넣는다. 비워 두면 앱 설정의 알림이 "준비 중"으로 보인다.
+`VAPID_SUBJECT`에는 `https://mongmong.today`를 넣는다(`.env.example`에 들어 있다). 비워 두면 앱 설정의 알림이 "준비 중"으로 보인다.
 
 ## 장애 알림
 
 - 서버 오류와 백업 실패: 슬랙에서 Incoming Webhook을 만들어 `ERROR_WEBHOOK_URL`에 넣는다. 서버 오류는 10분에 한 번만 알린다. DB가 죽은 것도 헬스체크(30초마다)가 실패해 알려진다.
-- 서버 자체가 꺼진 경우: 서버 안에서는 알릴 수 없다. UptimeRobot 같은 외부 서비스에 `https://<API 도메인>/api/v1/health`를 등록한다.
+- 서버 자체가 꺼진 경우: 서버 안에서는 알릴 수 없다. UptimeRobot 같은 외부 서비스에 `https://api.mongmong.today/api/v1/health`를 등록한다.
 
 ## 환경변수
 
