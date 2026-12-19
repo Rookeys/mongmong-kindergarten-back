@@ -1,0 +1,47 @@
+# main에 머지될 때마다 릴리즈를 게시한다 (.github/workflows/release.yml)
+# PR 라벨은 브랜치 이름으로 자동으로 붙는다. 라벨이 없어도 노트에는 들어간다
+name-template: "v$RESOLVED_VERSION"
+tag-template: "v$RESOLVED_VERSION"
+commitish: main
+categories:
+  - title: "🚀 기능"
+    labels:
+      - "enhancement"
+  - title: "🐛 버그 수정"
+    labels:
+      - "bug"
+  - title: "🧰 기타"
+    labels:
+      - "chore"
+      - "documentation"
+change-template: "- $TITLE (#$NUMBER)"
+# dev → main PR은 위 PR들을 묶은 것이라 노트에서 뺀다
+exclude-labels:
+  - "skip-release-tag"
+autolabeler:
+  - label: "enhancement"
+    branch:
+      - '/^feat\/.+/'
+  - label: "bug"
+    branch:
+      - '/^fix\/.+/'
+  - label: "chore"
+    branch:
+      - '/^chore\/.+/'
+      - '/^ci\/.+/'
+  - label: "documentation"
+    branch:
+      - '/^docs\/.+/'
+  - label: "skip-release-tag"
+    branch:
+      - '/^dev$/'
+version-resolver:
+  major:
+    labels:
+      - "major"
+  minor:
+    labels:
+      - "enhancement"
+  default: patch
+template: |
+  $CHANGES
