@@ -1,0 +1,40 @@
+name: Release
+
+# PR: 브랜치 이름으로 라벨을 붙인다 (feat/ → enhancement, fix/ → bug, chore/ → chore, docs/ → documentation)
+# main 푸시: 지난 릴리즈 이후 머지된 PR로 노트를 만들어 릴리즈를 게시한다. 첫 릴리즈는 v1.0.0
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 첫 릴리즈면 v1.0.0으로 시작
+        id: first
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(gh release list -R "${{ github.repository }}" --limit 1)" ]; then
+            echo "version=1.0.0" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: release-drafter/release-drafter@v6
+        with:
+          config-name: release-drafter-config.yaml
+          disable-autolabeler: ${{ github.event_name == 'push' }}
+          disable-releaser: ${{ github.event_name == 'pull_request' }}
+          publish: true
+          version: ${{ steps.first.outputs.version }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
