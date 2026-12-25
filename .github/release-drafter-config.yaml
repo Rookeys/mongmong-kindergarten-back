@@ -15,8 +15,10 @@ categories:
       - "chore"
       - "documentation"
 change-template: "- $TITLE (#$NUMBER)"
-# dev → main PR은 위 PR들을 묶은 것이라 노트에서 뺀다
+# release: dev → main PR은 위 PR들을 묶은 것이라 노트에서 뺀다
+# skip-release-tag: 노트에 넣고 싶지 않은 PR에 직접 붙인다
 exclude-labels:
+  - "release"
   - "skip-release-tag"
 autolabeler:
   - label: "enhancement"
@@ -32,7 +34,7 @@ autolabeler:
   - label: "documentation"
     branch:
       - '/^docs\/.+/'
-  - label: "skip-release-tag"
+  - label: "release"
     branch:
       - '/^dev$/'
 version-resolver:

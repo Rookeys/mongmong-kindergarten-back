@@ -15,6 +15,9 @@
 - name: major
   color: b60205
   description: "큰 변경 · 직접 붙이면 릴리즈 앞자리 올림"
+- name: release
+  color: 0e8a16
+  description: "릴리즈 PR (dev → main) · 노트에서 뺌"
 - name: skip-release-tag
   color: ededed
-  description: "릴리즈 노트에서 뺌 (dev → main PR)"
+  description: "직접 붙이면 릴리즈 노트에서 뺌 (자잘한 브랜치용)"

@@ -38,9 +38,19 @@ jobs:
               fix/*) label=bug ;;
               chore/* | ci/*) label=chore ;;
               docs/*) label=documentation ;;
-              dev) label=skip-release-tag ;;
+              dev) label=release ;;
               *) continue ;;
             esac
             echo "#$number ($branch) → $label"
             gh pr edit "$number" --add-label "$label"
+          done
+      - name: 예전에 skip-release-tag가 붙은 릴리즈 PR(dev → main)을 release로 바꾸기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr list --state all --head dev --limit 100 --json number,labels \
+            --jq '.[] | select(any(.labels[]; .name == "skip-release-tag")) | .number' |
+          while read -r number; do
+            echo "#$number skip-release-tag → release"
+            gh pr edit "$number" --remove-label skip-release-tag --add-label release
           done
