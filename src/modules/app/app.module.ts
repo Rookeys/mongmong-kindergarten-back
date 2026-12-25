@@ -1,23 +1,33 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
+import { AuthModule } from '../auth/auth.module';
+import { validateEnv } from '../../common/validate-env';
+import { DEFAULT_THROTTLE } from '../../common/constants/throttle.constants';
+import { CharacterModule } from '../character/character.module';
+import { HealthModule } from '../health/health.module';
+import { ItemModule } from '../item/item.module';
+import { LetterModule } from '../letter/letter.module';
+import { NoticeModule } from '../notice/notice.module';
+import { PushModule } from '../push/push.module';
+import { QuestionModule } from '../question/question.module';
+import { RewardModule } from '../reward/reward.module';
+import { UserModule } from '../user/user.module';
 
 @Module({
   imports: [
-    // 1. ConfigModule 설정: .env 파일 로드
     ConfigModule.forRoot({
-      isGlobal: true, // 전역으로 ConfigService 사용 가능
+      isGlobal: true,
       envFilePath: `.env/${process.env.NODE_ENV || 'development'}.env`,
-      // envFilePath: ['.env.dev', '.env'], // 필요에 따라 환경 파일 지정
+      validate: validateEnv,
     }),
-
-    // 2. TypeOrmModule 비동기 설정: ConfigService의 환경 변수 주입
     TypeOrmModule.forRootAsync({
-      imports: [ConfigModule], // ConfigService를 가져오기 위해 ConfigModule 주입
-      inject: [ConfigService], // ConfigService 인스턴스를 주입받음
-
-      // 실제 데이터베이스와 연결을 하기 위한 설정을 수행하는 팩토리 함수
+      imports: [ConfigModule],
+      inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         type: config.get<string>('DB_TYPE') as 'postgres',
         host: config.get<string>('DB_HOST'),
@@ -25,16 +35,32 @@ import { LoggerModule } from 'nestjs-pino';
         username: config.get<string>('DB_USERNAME'),
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_DATABASE'),
-
-        // 엔티티 로드 설정
         autoLoadEntities: true,
-
-        // 데이터베이스 스키마 동기화 (개발 시 편리) // ! **운영 시 절대 금지**
         synchronize: config.get('synchronize') === 'true',
-        // synchronize: process.env.NODE_ENV === 'development',
       }),
     }),
-    LoggerModule.forRoot(),
+    LoggerModule.forRoot({
+      pinoHttp: {
+        // 토큰이 로그에 남지 않게 한다
+        redact: ['req.headers.authorization', 'req.headers.cookie'],
+        // 헬스체크는 주기적으로 불려 로그만 늘린다
+        autoLogging: { ignore: (req) => req.url?.endsWith('/health') ?? false },
+      },
+    }),
+    // ponytail: IP 기준 인메모리 카운터. 서버가 여러 대가 되면 Redis 저장소로 바꾸기
+    ThrottlerModule.forRoot([DEFAULT_THROTTLE]),
+    ScheduleModule.forRoot(),
+    HealthModule,
+    QuestionModule,
+    ItemModule,
+    UserModule,
+    AuthModule,
+    LetterModule,
+    CharacterModule,
+    RewardModule,
+    NoticeModule,
+    PushModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

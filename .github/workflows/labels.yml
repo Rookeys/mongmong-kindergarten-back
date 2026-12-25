@@ -1,0 +1,46 @@
+name: Labels
+
+# .github/labels.yml의 라벨을 만들거나 고치고, 라벨 없이 머지된 PR에 브랜치 이름으로 라벨을 붙인다
+# 이 파일이나 labels.yml이 dev에 들어오면 한 번 돈다. Actions 탭에서 직접 돌려도 된다
+on:
+  push:
+    branches: [dev]
+    paths:
+      - ".github/labels.yml"
+      - ".github/workflows/labels.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 라벨 만들기·고치기
+        uses: crazy-max/ghaction-github-labeler@v5
+        with:
+          github-token: ${{ github.token }}
+          yaml-file: .github/labels.yml
+          skip-delete: true
+      - name: 라벨 없이 머지된 PR에 브랜치 이름으로 라벨 붙이기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr list --state merged --limit 300 --json number,headRefName,labels \
+            --jq '.[] | select(.labels | length == 0) | "\(.number) \(.headRefName)"' |
+          while read -r number branch; do
+            case "$branch" in
+              feat/*) label=enhancement ;;
+              fix/*) label=bug ;;
+              chore/* | ci/*) label=chore ;;
+              docs/*) label=documentation ;;
+              dev) label=skip-release-tag ;;
+              *) continue ;;
+            esac
+            echo "#$number ($branch) → $label"
+            gh pr edit "$number" --add-label "$label"
+          done

@@ -1,0 +1,20 @@
+# 레포 라벨 정의. 바꾸면 .github/workflows/labels.yml이 GitHub에 반영한다 (여기 없는 라벨은 지우지 않는다)
+# PR 라벨은 브랜치 이름으로 자동으로 붙는다 (.github/release-drafter-config.yaml autolabeler)
+- name: enhancement
+  color: a2eeef
+  description: "기능 (feat/ 브랜치) · 릴리즈 중간 자리 올림"
+- name: bug
+  color: d73a4a
+  description: "버그 수정 (fix/ 브랜치)"
+- name: chore
+  color: cfd3d7
+  description: "기타 (chore/ · ci/ 브랜치)"
+- name: documentation
+  color: 0075ca
+  description: "문서 (docs/ 브랜치)"
+- name: major
+  color: b60205
+  description: "큰 변경 · 직접 붙이면 릴리즈 앞자리 올림"
+- name: skip-release-tag
+  color: ededed
+  description: "릴리즈 노트에서 뺌 (dev → main PR)"
